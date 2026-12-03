@@ -1,0 +1,8 @@
+export { StartScreen } from "./start/start.screen"
+export { AdmScreen } from "./adm/adm.screen"
+export { UserScreen } from "./user/user.screen"
+export { ClassDetailsScreen } from "./class-details/class-details.screen"
+export { PaymentDetailsScreen } from "./payment-details/payment-details.screen"
+export { ChangeUserScreen } from "./change-user/change-user.screen"
+export { ChangePasswordScreen } from "./change-password/change-password.screen"
+export { UserDetailsScreen } from "./user-details/user-details.screen"
