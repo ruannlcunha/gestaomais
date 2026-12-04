@@ -22,7 +22,7 @@ export const styles = StyleSheet.create({
     },
     dataTableSubText: {
         color: COLORS.BLACK,
-        fontSize: 16,
+        fontSize: 14,
     },
     dataTableTitle: {
         backgroundColor: COLORS.PRIMARY_USR,

@@ -1,11 +1,11 @@
 import { ScrollView, TextInput, View } from "react-native"
-import { BodyBox, ClassCard, ContainerScreen, FooterMenu, Header, OptionCard, PanelCard, PaymentCard, TableComponent, TableRow, TableText, UserCard } from "../../components"
+import { BodyBox, ClassCard, ContainerScreen, FooterMenu, Header, OptionCard, PanelCard, UserCard } from "../../components"
 import { styles } from "./adm.style"
 import { COLORS, ICONS, ROLES } from "../../../constants"
 import { useEffect, useState } from "react"
 import { router } from "expo-router"
 import { useForm } from "../../../hook"
-import { useLogout } from "../../../hook/api"
+import { useGetAdmPanel, useListClasses, useListUsers, useLogout, useSocket } from "../../../hook/api"
 import { useAuth } from "../../../context/AuthContext"
 
 const USER_MENUS = [
@@ -14,34 +14,31 @@ const USER_MENUS = [
     { id: 3, text: "USUÁRIOS", icon: ICONS.USER },
 ]
 
-const CLASSES_TEST = [
-    { id: 1, name: "Turma de Terça Feira", color: "RED" },
-    { id: 2, name: "Turma de Quarta Feira", color: "PURPLE" },
-]
-
-const USERS_DATA = [
-    { id: 1, name: "João da Silva", cpf: "01234567890", email: "pessoa@mail.com" },
-    { id: 2, name: "Maria da Silva", cpf: "01234567890", email: "pessoa@mail.com" },
-    { id: 3, name: "Theo da Silva", cpf: "01234567890", email: "pessoa@mail.com" },
-    { id: 4, name: "Helen da Silva", cpf: "01234567890", email: "pessoa@mail.com" },
-    { id: 5, name: "Maicon da Silva", cpf: "01234567890", email: "pessoa@mail.com" },
-]
-
 const CLASSES_OPTIONS = [
-    { id: 1, text: "Adicionar turma", icon: ICONS.CREATE_CLASS, onPress: () => { } }
+    { id: 1, text: "Adicionar turma", icon: ICONS.CREATE_CLASS, onPress: () => { router.push("classes/create") } }
 ]
 
 const USERS_OPTIONS = [
-    { id: 1, text: "Adicionar usuário", icon: ICONS.REGISTER_WHITE, onPress: () => { } }
+    { id: 1, text: "Adicionar usuário", icon: ICONS.REGISTER_WHITE, onPress: () => { router.push("users/create") } }
 ]
 
 function PanelMenu({ user }) {
     const { logout } = useLogout()
-
+    const { getAdmPanel } = useGetAdmPanel()
+    const [admPanelData, setAdmPanelData] = useState(null)
     const PANEL_OPTIONS = [
         { id: 1, text: "Alterar senha", icon: ICONS.KEY, onPress: () => { router.push(`/users/${user.id}/password`) } },
         { id: 2, text: "Sair da conta", icon: ICONS.LOGOUT, onPress: handleLogout },
     ]
+
+    useEffect(() => {
+        fetchAdmPanelData()
+    }, [])
+
+    async function fetchAdmPanelData() {
+        const response = await getAdmPanel()
+        if (response) setAdmPanelData(response)
+    }
 
     function handleLogout() {
         if (logout()) {
@@ -52,10 +49,14 @@ function PanelMenu({ user }) {
     return (
         <View style={styles.body}>
             <BodyBox title={"DADOS RELEVANTES"} style={{ height: "65%", marginBottom: 10 }}>
-                <PanelCard title={"Alunos Matriculados"} value={10} icon={ICONS.USER_WHITE} />
-                <PanelCard title={"Turmas Abertas"} value={10} icon={ICONS.CLASS} />
-                <PanelCard title={"Mensalidades Pendentes"} value={10} icon={ICONS.PENDING_WHITE} />
-                <PanelCard title={"Mensalidades Vencidas"} value={10} icon={ICONS.ALERT_WHITE} />
+                {admPanelData ?
+                    <>
+                        <PanelCard title={"Alunos Matriculados"} value={admPanelData.registeredUsers} icon={ICONS.USER_WHITE} />
+                        <PanelCard title={"Turmas Abertas"} value={admPanelData.openClasses} icon={ICONS.CLASS} />
+                        <PanelCard title={"Mensalidades Pendentes"} value={admPanelData.pendingPayments} icon={ICONS.PENDING_WHITE} />
+                        <PanelCard title={"Mensalidades Vencidas"} value={admPanelData.expiredPayments} icon={ICONS.ALERT_WHITE} />
+                    </>
+                    : null}
             </BodyBox>
             <BodyBox title={"CONFIGURAÇÕES"} style={{ height: "30%", marginBottom: 10 }}>
                 <ScrollView style={{ width: "100%" }} contentContainerStyle={{ alignItems: "center" }}>
@@ -69,22 +70,34 @@ function PanelMenu({ user }) {
 }
 
 function ClassesMenu() {
+    const { socket } = useSocket()
+    const { listClasses } = useListClasses()
     const { formData, handleChange } = useForm({ filter: "" })
     const [classes, setClasses] = useState([])
+    const [classesData, setClassesData] = useState([])
 
     useEffect(() => {
-        const newClasses = fetchClasses()
-        if (formData.filter) {
-            const filteredClasses = newClasses.filter(_class => _class.name.toLocaleLowerCase().includes(formData.filter.toLocaleLowerCase()))
-            setClasses(filteredClasses)
-        }
-        else {
-            setClasses(newClasses)
-        }
-    }, [formData.filter])
+        fetchClasses()
+        socket.on("classes", async () => {
+            fetchClasses()
+        });
+    }, [])
 
-    function fetchClasses() {
-        return CLASSES_TEST
+    useEffect(() => {
+        if (classesData) {
+            if (formData.filter) {
+                const filteredClasses = classesData.filter(_class => _class.name.toLocaleLowerCase().includes(formData.filter.toLocaleLowerCase()))
+                setClasses(filteredClasses)
+            }
+            else {
+                setClasses(classesData)
+            }
+        }
+    }, [formData.filter, classesData])
+
+    async function fetchClasses() {
+        const response = await listClasses()
+        if (response) setClassesData(response)
     }
 
     return (
@@ -115,22 +128,34 @@ function ClassesMenu() {
 }
 
 function UsersMenu() {
+    const { socket } = useSocket()
+    const { listUsers } = useListUsers()
     const { formData, handleChange } = useForm({ filter: "" })
+    const [usersData, setUsersData] = useState([])
     const [users, setUsers] = useState([])
 
     useEffect(() => {
-        const newUsers = fetchUsers()
-        if (formData.filter) {
-            const filteredUsers = newUsers.filter(_user => _user.name.toLocaleLowerCase().includes(formData.filter.toLocaleLowerCase()))
-            setUsers(filteredUsers)
-        }
-        else {
-            setUsers(newUsers)
-        }
-    }, [formData.filter])
+        fetchUsers()
+        socket.on("users", async () => {
+            fetchUsers()
+        });
+    }, [])
 
-    function fetchUsers() {
-        return USERS_DATA
+    useEffect(() => {
+        if (usersData) {
+            if (formData.filter) {
+                const filteredUsers = usersData.filter(_user => _user.name.toLocaleLowerCase().includes(formData.filter.toLocaleLowerCase()))
+                setUsers(filteredUsers)
+            }
+            else {
+                setUsers(usersData)
+            }
+        }
+    }, [formData.filter, usersData])
+
+    async function fetchUsers() {
+        const response = await listUsers()
+        if (response) setUsersData(response)
     }
 
     return (

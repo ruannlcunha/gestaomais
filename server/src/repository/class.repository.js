@@ -14,6 +14,11 @@ export async function findAllTurma() {
     return rows;
 }
 
+export async function countTurma() {
+    const {rows} = await pool.query(`SELECT COUNT(id) quantidade FROM turma WHERE ativo = true`);
+    return rows[0].quantidade;
+}
+
 export async function insertTurma(name, description, color, paymentDay, dueDay, paymentValue, registrationValue) {
     const {rows} = await pool.query(`INSERT INTO turma (nome, descricao, color, dia_cobranca, dia_vencimento, mensalidade_valor, matricula_valor)
     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,

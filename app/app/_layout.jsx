@@ -30,6 +30,11 @@ export default function RootLayout() {
                         />
 
                         <Stack.Screen
+                            name="users/create"
+                            options={{ headerShown: false }}
+                        />
+
+                        <Stack.Screen
                             name="users/[userId]/change"
                             options={{ headerShown: false }}
                         />
@@ -41,6 +46,16 @@ export default function RootLayout() {
 
                         <Stack.Screen
                             name="classes/[classId]"
+                            options={{ headerShown: false }}
+                        />
+
+                        <Stack.Screen
+                            name="classes/create"
+                            options={{ headerShown: false }}
+                        />
+
+                        <Stack.Screen
+                            name="classes/[classId]/change"
                             options={{ headerShown: false }}
                         />
 

@@ -13,7 +13,7 @@ export function checkToken(req, res, next) {
     try {
         const decoded = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'troque-essa-chave-no-env'
+            process.env.JWT_SECRET
         );
 
         // Disponibiliza os dados do payload para controllers/services seguintes

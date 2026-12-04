@@ -1,24 +1,64 @@
 import { ScrollView, Text, View } from "react-native"
-import { BodyBox, ContainerScreen, FooterBack, Header, ImageComponent, TableComponent, TableContent, TableRow, TableText } from "../../components"
+import { BodyBox, ButtonPrimary, ContainerScreen, FooterBack, Header, ImageComponent, ManualFinishPaymentModal, OptionCard, TableComponent, TableContent, TableRow, TableText } from "../../components"
 import { styles } from "./payment-details.style"
-import { COLORS, ICONS, MONTHS, PAYMENT_STATES } from "../../../constants"
+import { COLORS, ICONS, PAYMENT_STATES, ROLES } from "../../../constants"
 import { useEffect, useState } from "react"
-import { useLocalSearchParams } from "expo-router"
+import { router, useLocalSearchParams } from "expo-router"
 import { currencyFormatter, formatDate, getMonth, validatesExpiredPayment } from "../../../utils"
-import { useGetPayment } from "../../../hook/api"
+import { useGetPayment, usePixPayment, useSocket } from "../../../hook/api"
+import { useAuth } from "../../../context/AuthContext"
 
 export function PaymentDetailsScreen() {
+    const { user } = useAuth()
+    const { socket } = useSocket()
     const { getPayment } = useGetPayment()
+    const { generatePix } = usePixPayment()
     const [payment, setPayment] = useState(null)
+    const [pixCode, setPixCode] = useState(null)
+    const [isGeneratingPix, setIsGeneratingPix] = useState(false)
     const { paymentId } = useLocalSearchParams()
+    const [isFinishManualModalOpen, setIsFinishManualModalOpen] = useState(false);
+    const ADM_OPTIONS = [
+        { id: 1, text: "Encerrar manual", icon: ICONS.SUCCESS_WHITE, onPress: () => { setIsFinishManualModalOpen(true) } }
+    ]
 
     useEffect(() => {
         fetchPayment()
-    }, [])
+    }, [paymentId])
+
+    useEffect(() => {
+        if (!socket) return
+
+        function handlePaymentsUpdate() {
+            fetchPayment()
+        }
+
+        socket.on("payments", handlePaymentsUpdate)
+        return () => {
+            socket.off("payments", handlePaymentsUpdate)
+        }
+    }, [socket, paymentId])
 
     async function fetchPayment() {
         const newPayment = await getPayment(paymentId)
         setPayment(newPayment)
+        if (!newPayment?.isPaid && newPayment?.paymentRegister?.code) {
+            setPixCode(newPayment.paymentRegister.code)
+        } else if (newPayment?.isPaid) {
+            setPixCode(null)
+        }
+    }
+
+    async function handleGeneratePix() {
+        try {
+            setIsGeneratingPix(true)
+            const data = await generatePix(paymentId)
+            if (data?.codigoPix) {
+                setPixCode(data.codigoPix)
+            }
+        } finally {
+            setIsGeneratingPix(false)
+        }
     }
 
     function getPaymentIcon() {
@@ -57,13 +97,36 @@ export function PaymentDetailsScreen() {
         )
     }
 
+    function renderManualSection() {
+        return (
+            <>
+                <TableRow>
+                    <TableText style={[styles.dataTableText, styles.dataTableTitle, { backgroundColor: COLORS.GREEN }]}>Pagamento:</TableText>
+                </TableRow>
+                <TableRow style={{ width: "100%" }}>
+                    <TableText style={[styles.dataTableSubText, { width: "100%" }]}>Encerrado manualmente</TableText>
+                </TableRow>
+                <TableRow>
+                    <TableText style={[styles.dataTableText, styles.dataTableTitle]}>Observação</TableText>
+                </TableRow>
+                <TableRow style={{ marginBottom: 5 }}>
+                    <TableContent style={{ width: "100%", height: 100 }}>
+                        <ScrollView style={{ width: "100%" }}>
+                            <Text style={[styles.paymentDescription]} selectable>{payment.observation}</Text>
+                        </ScrollView>
+                    </TableContent>
+                </TableRow>
+            </>
+        )
+    }
+
     return (
         <ContainerScreen style={[{ backgroundColor: COLORS.DARK_PRIMARY_USR }]}>
             <View style={styles.screen}>
                 <Header />
                 <View style={styles.body}>
                     {payment ?
-                        <BodyBox title={"DETALHES DE COBRANÇA"} style={{ marginVertical: 10, height: "90%" }}>
+                        <BodyBox title={"DETALHES DE COBRANÇA"} style={{ marginVertical: 10 }}>
                             <ScrollView style={{ width: "100%" }} contentContainerStyle={{ alignItems: "center" }}>
                                 <View style={styles.headerDetails}>
                                     <View style={[styles.paymentImg, payment.color && { backgroundColor: COLORS[payment.color] }]}>
@@ -98,19 +161,59 @@ export function PaymentDetailsScreen() {
 
                                     {
                                         getState() !== PAYMENT_STATES.PAID ?
-                                            <TableRow>
-                                                <TableText style={[styles.dataTableText, styles.dataTableTitle, { backgroundColor: COLORS.GREEN }]}>Pagar:</TableText>
-                                            </TableRow>
+                                            <>
+                                                <TableRow>
+                                                    <TableText style={[styles.dataTableText, styles.dataTableTitle, { backgroundColor: COLORS.GREEN }]}>Pagar:</TableText>
+                                                </TableRow>
+                                                <View style={{ width: "100%", padding: 10, gap: 10 }}>
+                                                    {!pixCode ? (
+                                                        <ButtonPrimary onPress={handleGeneratePix} disabled={isGeneratingPix}>
+                                                            {isGeneratingPix ? "GERANDO PIX..." : "GERAR CÓDIGO PIX"}
+                                                        </ButtonPrimary>
+                                                    ) : (
+                                                        <>
+                                                            <Text style={[styles.dataTableSubText, { fontWeight: "700" }]}>Código Pix (aguardando pagamento):</Text>
+                                                            <ScrollView style={{ maxHeight: 90, backgroundColor: COLORS.GREY_BACKGROUND, borderRadius: 6, padding: 8 }}>
+                                                                <Text style={styles.paymentDescription} selectable>{pixCode}</Text>
+                                                            </ScrollView>
+                                                        </>
+                                                    )}
+                                                </View>
+                                            </>
                                             :
-                                            renderPaidSection()
+                                            payment.isPaidManual ?
+                                                renderManualSection()
+                                                : renderPaidSection()
                                     }
                                 </TableComponent>
                             </ScrollView>
                         </BodyBox>
                         : null}
+                    {
+                        user?.role === ROLES.ADM && payment && !payment?.isPaid ?
+                            <>
+                                <ManualFinishPaymentModal
+                                    visible={isFinishManualModalOpen}
+                                    onClose={() => setIsFinishManualModalOpen(false)}
+                                    paymentId={payment?.id}
+                                    paymentObj={payment}
+                                    onSuccess={() => {
+                                        router.back()
+                                    }}
+                                />
+                                <BodyBox title={"OPÇÕES"} style={{ height: "30%", marginBottom: 10 }}>
+                                    <ScrollView style={{ width: "100%" }} contentContainerStyle={{ alignItems: "center" }}>
+                                        {
+                                            ADM_OPTIONS.map((option, i) => <OptionCard key={i} option={option} role={ROLES.ADM} />)
+                                        }
+                                    </ScrollView>
+                                </BodyBox>
+                            </>
+                            : null
+                    }
                 </View>
                 <FooterBack />
             </View>
         </ContainerScreen>
     )
-}   
+}

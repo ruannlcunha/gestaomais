@@ -17,8 +17,8 @@ function LoginBody() {
     const { formData, handleChange } = useForm({ email: "", password: "" })
     const { login } = useLogin()
 
-    async function handleLogin() {
-        const response = await login(formData.email, formData.password);
+    async function handleLogin(_email, _password) {
+        const response = await login(_email || formData.email, _password || formData.password);
         if (response?.data?.token) {
             const role = response?.data?.usuario?.role ?? response?.data?.user?.role ?? response?.data?.role;
             if (role === ROLES.USER) {
@@ -65,6 +65,8 @@ function LoginBody() {
                 </TableComponent>
             </BodyBox>
             <ButtonPrimary style={{ marginVertical: 10, width: 250 }} onPress={handleLogin}>ENTRAR</ButtonPrimary>
+            {/* <ButtonPrimary style={{ marginVertical: 10, width: 250 }} onPress={()=>handleLogin("adm", "teste123")}>{"TESTE (ADM)"}</ButtonPrimary>
+            <ButtonPrimary style={{ marginVertical: 10, width: 250 }} onPress={()=>handleLogin("joao@mail.com", "teste123")}>{"TESTE (João)"}</ButtonPrimary> */}
         </View>
     )
 }
@@ -185,6 +187,7 @@ function RegisterBody() {
                                 />
                             </TableContent>
                         </TableRow>
+                        
                     </TableComponent>
                 </ScrollView>
             </BodyBox>

@@ -6,6 +6,7 @@ import http from "http";
 import routes from './routes.js';
 import { errorHandler } from './config/handler/error.handler.js';
 import { socketConfig } from "./config/socket/socket.config.js";
+import { startMonthlyPaymentCron } from "./config/cron/generate-monthly-payments.job.js";
 
 dotenv.config();
 const app = express();
@@ -33,6 +34,7 @@ async function main() {
         }
     }
     testConnection();
+    startMonthlyPaymentCron();
 
     server.listen(PORT, (error) => {
         if (error) {

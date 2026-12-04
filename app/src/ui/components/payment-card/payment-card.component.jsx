@@ -10,7 +10,7 @@ export function PaymentCard({ payment }) {
     const isExpired = validatesExpiredPayment(payment)
     const paymentIcon = payment.isPaid ? ICONS.SUCCESS : isExpired ? ICONS.ALERT : ICONS.PENDING
     const formatedDueDate = formatDate(payment.dueDate)
-
+    
     return (
         <TouchableOpacity style={styles.paymentCard} onPress={()=>router.push(`/payments/${payment.id}`)}>
             <View style={[styles.paymentImg]}>

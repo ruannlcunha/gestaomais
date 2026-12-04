@@ -8,7 +8,7 @@ export function OptionCard({ option, role }) {
 
     return (
         <TouchableOpacity style={styles.optionCard} onPress={option.onPress}>
-            <View style={[styles.optionImg, isAdm && { backgroundColor: COLORS.SECONDARY_ADM }]}>
+            <View style={[styles.optionImg, isAdm && { backgroundColor: COLORS.SECONDARY_ADM }, option.color && { backgroundColor: option.color }]}>
                 <ImageComponent data={option.icon} style={{width: "90%", height: "90%"}}/>
             </View>
             <Text style={styles.optionName} adjustsFontSizeToFit>{option.text}</Text>
